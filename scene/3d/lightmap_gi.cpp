@@ -40,6 +40,8 @@
 #include "scene/resources/environment.h"
 #include "scene/resources/image_texture.h"
 #include "scene/resources/sky.h"
+#include "main/main.h"
+#include "servers/display/display_server.h"
 
 #include "modules/modules_enabled.gen.h" // For lightmapper_rd.
 
@@ -891,6 +893,33 @@ LightmapGI::BakeError LightmapGI::_save_and_reimport_atlas_textures(const Ref<Li
 	}
 
 	return LightmapGI::BAKE_ERROR_OK;
+}
+
+bool LightmapGI::bake_func_step(float p_progress, const String &p_description, void * p_user_data, bool p_refresh) {
+	const Callable &callable = *reinterpret_cast<Callable *>(p_user_data);
+	const Variant *arg_ptrs[2];
+	const Variant arg_progress = Variant(p_progress);
+	const Variant arg_description = Variant(p_description);
+	arg_ptrs[0] = &arg_progress;
+	arg_ptrs[1] = &arg_description;
+	Variant res;
+	Callable::CallError ce;
+	callable.callp(arg_ptrs, 2, res, ce);
+	if (unlikely(ce.error != Callable::CallError::CALL_OK)) {
+		ERR_FAIL_V_MSG(-1, vformat("Error calling method from 'find_custom': %s.", Variant::get_callable_error_text(callable, arg_ptrs, 2, ce)));
+	}
+
+	if ((bool)res) {
+		return true;
+	}
+
+	DisplayServer::get_singleton()->process_events();
+	Main::iteration();
+	return false;
+}
+
+LightmapGI::BakeError LightmapGI::bake2(Node* p_from, const Callable &p_callable) {
+	return this->bake(p_from, "", bake_func_step, const_cast<void *>(reinterpret_cast<const void *>(&p_callable)));
 }
 
 LightmapGI::BakeError LightmapGI::bake(Node *p_from_node, String p_image_data_path, Lightmapper::BakeStepFunc p_bake_step, void *p_bake_userdata) {
@@ -1912,6 +1941,8 @@ void LightmapGI::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("set_camera_attributes", "camera_attributes"), &LightmapGI::set_camera_attributes);
 	ClassDB::bind_method(D_METHOD("get_camera_attributes"), &LightmapGI::get_camera_attributes);
+
+	ClassDB::bind_method(D_METHOD("bake2", "from", "progress"), &LightmapGI::bake2);
 
 	//	ClassDB::bind_method(D_METHOD("bake", "from_node"), &LightmapGI::bake, DEFVAL(Variant()));
 
