@@ -345,6 +345,10 @@ public:
 
 	AABB get_aabb() const override;
 
+	static bool bake_func_step(float p_progress, const String &p_description, void *, bool p_refresh);
+
+	BakeError bake2(Node* p_from, const Callable &p_callable);
+
 	BakeError bake(Node *p_from_node, String p_image_data_path = "", Lightmapper::BakeStepFunc p_bake_step = nullptr, void *p_bake_userdata = nullptr);
 
 	virtual PackedStringArray get_configuration_warnings() const override;
